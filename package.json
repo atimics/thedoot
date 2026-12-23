@@ -1,0 +1,14 @@
+{
+  "name": "thedoot",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test archive.test.mjs walk.test.cjs",
+    "offline": "node offline.mjs"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "0.1.100",
+    "jsdom": "28.1.0"
+  },
+  "engines": { "node": ">=22.13" }
+}

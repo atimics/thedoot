@@ -1,6 +1,6 @@
 // All positions in the artwork use logical pixels. World x=0 is the station clock.
 const streetArt = (() => {
-let c, seed, w, base, sky, road, blocks=new Map()
+let c, seed, w, sky, reflection, blocks=new Map()
 const ink='#110f29', edge='#211a36', R=Math.round, sin=Math.sin
 function rand(n){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed*n/4294967296)}
 function pick(list){return list[rand(list.length)]}
@@ -197,7 +197,7 @@ function block(i,year){
    leaves(x-s*24,240,12)
    rect(s*108-1,192,2,62,ink)
   }
-  shop(-243,94,year<2018?123:160,['CAFÉ','ARCADE','BOOKS'][k],k)
+  shop(-243,94,year<2018?123:160,['CAFE','ARCADE','BOOKS'][k],k)
   shop(149,94,year<2015?116:136,['RECORDS','DINER','MARKET'][k],(k+1)%3)
   for(let x of [-99,99])lamp(x)
   lights(-164,-99,136,11);lights(-99,99,149,20);lights(99,164,136,11)
@@ -268,7 +268,10 @@ function bird(x,y,kind,dir,t,walking=false,scale=1){
 const distant=layer(1100,270,skyline)
 function draw(canvas,cam,player,cast,t,year){
  c=canvas.getContext('2d')
- if(w!==canvas.width){w=canvas.width;sky=layer(w,268,twilight)}
+ if(w!==canvas.width){
+  w=canvas.width;sky=layer(w,268,twilight)
+  reflection=layer(w,60,()=>{})
+ }
  c.drawImage(sky,0,0)
  const s=R(cam*.24)%1100
  for(let x=-s-1100;x<w;x+=1100)c.drawImage(distant,x,0)
@@ -276,9 +279,11 @@ function draw(canvas,cam,player,cast,t,year){
  for(let i=Math.floor((-origin+240)/480);i<=Math.floor((w-origin+240)/480);i++)
   c.drawImage(block(i,year),origin+i*480-240,0)
  rect(0,300,w,60,grad(300,60,'#252145','#0d112e'))
+ // Use one snapshot of the quay instead of copying the full canvas for each ripple.
+ reflection.getContext('2d').drawImage(canvas,0,234,w,60,0,0,w,60)
  for(let j=0;j<60;j++){
   let x=R(2*sin(t*2+j*4)+sin(j+t*3)*3)
-  c.drawImage(canvas,0,293-j, w,1,x,300+j,w,1)
+  c.drawImage(reflection,0,59-j,w,1,x,300+j,w,1)
  }
  rect(0,300,w,60,grad(300,60,'#251c4980','#0a102ac9','#0b1028f7'))
  seed=554

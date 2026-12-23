@@ -21,11 +21,11 @@ for(let name of Object.keys(paths))if($(name)){
 $('import').innerHTML+='<span>Import archive</span>'
 const areas=['Clocktower Square','Central Station','Ferry Landing']
 const here={x:0,dir:1,walk:false}
-let camera=0,target=null,keys=new Set(),visible=[],cast=[],world=[],rows,groups,months,period,indexById,periodById,threads,bookmarks,area,token=0
+let camera=0,target=null,keys=new Set(),visible=[],cast=[],world=[],rows,groups,years,period,indexById,periodById,threads,bookmarks,area,token=0
 let compact=false
 const mod=(n,k)=>((n%k)+k)%k
 const local=()=>rows!==demo
-const month=d=>d.slice(0,4)
+const yearOf=d=>d.slice(0,4)
 function dateLabel(date,opts={month:'short',day:'numeric',year:'numeric'}){
  return new Date(date).toLocaleDateString('en-US',{...opts,timeZone:'UTC'})
 }
@@ -51,25 +51,29 @@ function setData(data){
   if(!threads.has(id))threads.set(id,[])
   threads.get(id).push(row)
   row.thread=id
-  const key=month(row.date)
+  const key=yearOf(row.date)
   if(!groups.has(key))groups.set(key,new Map())
   const g=groups.get(key)
   if(!g.has(id))g.set(id,row)
   periodById.set(row.id,key)
  }
- months=[...groups.keys()].sort()
+ years=[...groups.keys()].sort()
  for(const [key,g] of groups)groups.set(key,[...g.values()])
  $('mode').textContent=local()?'My archive':'Demo city'
  updateStars()
- travel(local()?months.at(-1):'2018',true)
+ travel(local()?years.at(-1):'2018',true)
 }
 function travel(key,reset=false,post=null){
  period=key
- const list=groups.get(key),idx=months.indexOf(key)
- $('prev').disabled=!idx;$('next').disabled=idx===months.length-1
+ const list=groups.get(key),idx=years.indexOf(key)
+ $('prev').disabled=!idx;$('next').disabled=idx===years.length-1
  $('date').innerHTML=icon('clock')+(local()?key:'Oct 17, '+key)
  const size=Math.ceil(list.length/4)*480
- world=list.map((row,i)=>({x:Math.floor(i/4)*480+[-192,-71,71,192][i%4],row,kind:1+i%5}))
+ const spacing=[[0],[-50],[-86,86],[-151,0,151],[-192,-71,71,192]]
+ world=list.map((row,i)=>{
+  const start=i-i%4, positions=spacing[Math.min(4,list.length-start)]
+  return {x:start*120+positions[i%4],row,kind:1+i%5}
+ })
  world.size=size
  if(reset){
   let found=post&&world.find(a=>a.row.thread===post.thread)
@@ -97,7 +101,8 @@ function refresh(){
   $('district').innerHTML=icon('pin')+'<span>'+areaName(a)+'</span>'+icon('down')
  }
  let next=[]
- const radius=w/2+24
+ // Include the nearest voice even in the empty part of a one-post street.
+ const radius=Math.max(w/2+24,local()?300:110)
  for(let k=Math.floor((camera-radius+240)/480);k<=Math.floor((camera+radius+240)/480);k++){
   let start=mod(k,n/480)*4
   for(let j=0;j<4;j++){
@@ -123,11 +128,12 @@ function refresh(){
  visible=next
  cast=visible.slice().sort((a,b)=>Math.abs(a.x-here.x)-Math.abs(b.x-here.x))
  let taken=[]
- const width=Math.round(Math.min(280,compact?innerWidth*.61:innerWidth*.225,compact?260:scale*119))
+ const width=Math.round(Math.min(280,compact?innerWidth*.61:innerWidth*.225,Math.max(170,scale*119)))
  for(let v of cast){
   const cx=innerWidth/2+(v.x-camera)*scale
   let big=taken.length<(compact?1:2)&&Math.abs(v.x-here.x)<116&&cx>width/2+5&&cx<innerWidth-width/2-5&&taken.every(x=>Math.abs(x-cx)>width+12)
   if(big)taken.push(cx)
+  v.el.hidden=cx<0||cx>innerWidth
   v.el.classList.toggle('tiny',!big)
   v.el.style.width=big?width+'px':''
   v.el.style.transform='translateX('+Math.round(cx)+'px) translateX(-50%)'
@@ -149,7 +155,10 @@ function frame(now){
   if(target===here.x)target=null
  }
  let desired=here.x
- if(compact&&cast[0]&&Math.abs(cast[0].x-here.x)<96)desired+=(cast[0].x-here.x)*.65
+ if(compact&&cast[0]&&Math.abs(cast[0].x-here.x)<96){
+  const delta=cast[0].x-here.x
+  desired+=Math.sign(delta)*Math.min(Math.abs(delta)*.69,canvas.width*.32)
+ }
  let moving=Math.abs(desired-camera)>.1
  if(moving)camera+=(desired-camera)*Math.min(1,dt*7)
  if(d||moving)refresh()
@@ -224,7 +233,7 @@ function read(row,back){
  }
  if(end<thread.length)button('Later posts',()=>read(thread[end],back),'tool gold')
  button('Walk to this post',()=>{travel(periodById.get(row.id),true,row);dialog.close()},'tool gold',body,'pin')
- if(at>1)body.scrollTop=focus.offsetTop-120
+ if(at>0)body.scrollTop=focus.offsetTop-120
 }
 function browse(kind,query='',back){
  const search=kind==='search',saved=kind==='saved'
@@ -268,7 +277,7 @@ function places(){
   index.required=true
   button('Go to block',()=>{if(index.reportValidity())jump(Number(index.value)-1)},'tool gold')
  }
- function jump(i){here.x=camera=i*480;refresh();dialog.close()}
+ function jump(i){here.x=camera=i*480+(world[i*4+2]&&!world[i*4+3]?32:0);refresh();dialog.close()}
  const start=Math.max(0,Math.min(count-10,area-4))
  for(let i=start;i<Math.min(count,start+10);i++){
   const part=world.slice(i*4,i*4+4)
@@ -279,7 +288,7 @@ function places(){
 function timeline(){
  sheet('Time travel')
  el('p','Visit the same street in another year. Each stop shows conversations from that year.','muted')
- for(let key of months)option(key,groups.get(key).length+' conversations',()=>{travel(key);dialog.close()},'clock',period===key)
+ for(let key of years)option(key,groups.get(key).length+' conversations',()=>{travel(key);dialog.close()},'clock',period===key)
 }
 function archive(){
  sheet('Import archive')
@@ -295,7 +304,7 @@ function archive(){
   try{
    let data=await window.readArchive(f)
    if(!dialog.open||!msg.isConnected)return
-   setData(data);dialog.close();notify(data.length+' posts · '+months.length+' years')
+   setData(data);dialog.close();notify(data.length+' post'+(data.length===1?'':'s')+' · '+years.length+' year'+(years.length===1?'':'s'))
   }catch(err){msg.textContent=err.message;choose.disabled=false}
  }
 }
@@ -308,9 +317,9 @@ function help(){
  el('p',local()?'Only posts in your file are visible. Missing replies stay missing. Archive bookmarks are temporary.':'These neighbours are fictional. Try the radio station in each of the three years.','muted')
  button(local()?'Manage archive':'Import your archive',archive,'tool gold',body,'import')
 }
-for(let [name,fn] of Object.entries({home:help,help,mode:localOrHelp,district:places,import:archive,saved:()=>browse('saved'),search:()=>browse('search'),date:timeline,close:()=>dialog.close(),listen:()=>read(cast[0].row)}))$(name).onclick=fn
+for(let [name,fn] of Object.entries({home:help,help,mode:localOrHelp,district:places,import:archive,saved:()=>browse('saved'),search:()=>browse('search'),date:timeline,close:()=>dialog.close(),listen:()=>cast.length?read(cast[0].row):places()}))$(name).onclick=fn
 function localOrHelp(){if(local())archive();else help()}
-for(let [id,delta] of [['prev',-1],['next',1]])$(id).onclick=()=>travel(months[months.indexOf(period)+delta])
+for(let [id,delta] of [['prev',-1],['next',1]])$(id).onclick=()=>travel(years[years.indexOf(period)+delta])
 if(!document.fullscreenEnabled)$('full').hidden=true
 $('full').onclick=async()=>{
  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Fullscreen unavailable')}
