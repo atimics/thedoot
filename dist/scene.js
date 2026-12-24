@@ -1,6 +1,6 @@
 // All positions in the artwork use logical pixels. World x=0 is the station clock.
 const streetArt = (() => {
-let c, seed, w, sky, reflection, blocks=new Map()
+let c, seed, w, sky, skyYear, reflection, blocks=new Map()
 const ink='#110f29', edge='#211a36', R=Math.round, sin=Math.sin
 function rand(n){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed*n/4294967296)}
 function pick(list){return list[rand(list.length)]}
@@ -29,8 +29,11 @@ function layer(width,height,paint){
  c=l.getContext('2d');paint();c=old;return l
 }
 function twilight(){
+ const colors=skyYear<2016?['#0e1b3e','#204574','#50789f','#86afbe','#ffcc9a']:
+  skyYear>=2022?['#231436','#653066','#b1517b','#fc867b','#ffce7b']:
+  ['#131736','#34346c','#825294','#ef818b','#ffb372']
  seed=918
- rect(0,0,w,268,grad(0,223,'#131736','#34346c','#825294','#ef818b','#ffb372'))
+ rect(0,0,w,268,grad(0,223,...colors))
  for(let j=0;j<w*.29;j++){
   let x=rand(w),y=rand(135)
   rect(x,y,1,1,pick(['#ffe5bf','#ffffff70','#d29cf2','#ffffff44']))
@@ -227,16 +230,21 @@ function block(i,year){
  return art
 }
 // Character faces point right before reflection. Accessories distinguish speakers.
-function bird(x,y,kind,dir,t,walking=false,scale=1){
+function bird(x,y,kind,dir,t,walking=false,scale=1,f=null){
  const [belly,wing,shade]=[
   ['#ffdc4c','#ffa428','#dd5324'],['#70dde4','#428bc9','#315199'],
   ['#f197aa','#d86988','#973465'],['#ac93ef','#8b66c7','#484199'],
   ['#e5d8bf','#a58477','#73517d'],['#8fd591','#50a58b','#357785']
  ][kind]
  c.save();c.translate(R(x),R(y));c.scale(dir*scale,scale)
- oval(0,-1,13,2,'#16133488')
+ oval(0,-1,f?.height?8:13,2,'#16133488')
+ if(f){
+  c.translate(0,-R(f.height))
+  if(f.squish){const k=sin(f.squish*Math.PI*5);c.scale(1+.14*k,1-.17*k)}
+  if(f.height)c.rotate(-f.vy*.00065)
+ }
  for(let i of [-1,1]){
-  let off=walking?R(3*sin(t*15))*i:0
+  let off=f?.height?-3:walking?R(3*sin(t*15))*i:0
   rect(i*4+off-1,-6,2,6,ink);rect(i*4+off,-2,4,2,ink)
  }
  c.translate(0,walking?-R(Math.abs(sin(t*15))*2):R(sin(t*2+x)*.6))
@@ -255,6 +263,25 @@ function bird(x,y,kind,dir,t,walking=false,scale=1){
   rect(-8,-19,8,4,'#c52c41');rect(-7,-18,12,3,'#ff5035');rect(-12,-17,6,3,'#ac2340')
   rect(-15,-16,5,3,'#fc4b3b');rect(-4,-29,3,4,ink);rect(-3,-28,1,4,belly)
   rect(-7,-29,3,3,ink);rect(-6,-28,2,2,belly)
+  if(f?.height){
+   const flap=R(sin(t*22)*7)
+   for(let i=0;i<12;i++){
+    let y=-13+R(i*flap/11)
+    rect(-5-i,y-2,2,8-R(i/3),ink)
+    rect(-5-i,y-1,2,6-R(i/3),i<9?'#ffd43a':'#fff1a0')
+   }
+   for(let i=0;i<9;i++)rect(-15-i,-17+R(1.8*sin(i*.55+t*10)),2,3,'#e73938')
+  }
+  if(f?.hat==='headphones'){
+   oval(0,-25,9,6,ink);oval(0,-24,7,5,belly)
+   rect(-10,-25,4,9,ink);rect(-10,-22,8,10,ink)
+   rect(-9,-21,6,8,'#30b8c3');rect(-8,-20,2,5,'#b5fcff')
+  }else if(f?.hat==='cap'){
+   rect(-8,-32,19,8,ink);rect(-6,-34,15,3,ink)
+   rect(-7,-31,17,5,'#42418a');rect(-6,-32,15,2,'#655dba')
+   rect(-7,-27,18,2,'#e3aa45');rect(-2,-25,16,2,ink)
+   oval(3,-29,2,2,'#ffda70')
+  }
  }else if(kind===1||kind===4){
   oval(0,-25,9,6,ink);oval(0,-25,8,5,shade);rect(-9,-25,20,4,ink)
   rect(-8,-25,18,3,kind===1?'#e55449':wing);rect(-4,-32,4,3,ink)
@@ -268,7 +295,8 @@ function bird(x,y,kind,dir,t,walking=false,scale=1){
 const distant=layer(1100,270,skyline)
 function draw(canvas,cam,player,cast,t,year){
  c=canvas.getContext('2d')
- if(w!==canvas.width){
+ if(w!==canvas.width||skyYear!==year){
+  skyYear=year
   w=canvas.width;sky=layer(w,268,twilight)
   reflection=layer(w,60,()=>{})
  }
@@ -295,10 +323,50 @@ function draw(canvas,cam,player,cast,t,year){
   const x=(rand(w)+origin%w+w+4*sin(t+i))%w,y=100+rand(170)+6*sin(.5*t+i)
   if(sin(i+t)>-.34){rect(x,y,1,1,'#ffeb90');glow(x,y,4,'#ffb33788')}
  }
- for(let a of cast)bird(origin+a.x,269,a.kind,a.x>player.x?-1:1,t)
- bird(origin+player.x,281,0,player.dir,t,player.walk,1.2)
+ const f=player.flight
+ if(f){
+  for(const bug of f.bugs){
+   const x=R(origin+bug.x),y=R(bug.y),v=R(1+sin(t*15+bug.x))
+   glow(x,y,17,'#ffde4b99')
+   oval(x-3,y-2-v,2,1,'#caffee');oval(x+3,y-2-v,2,1,'#caffee')
+   oval(x,y,3,4,'#50254b');oval(x,y+1,2,2,'#ffcc20')
+   rect(x-1,y,3,2,'#fffcc6')
+   rect(x+5,y+3,1,1,'#ffe048')
+  }
+  for(const p of f.trail){
+   const r=R(p.life*7)
+   oval(origin+p.x,p.y,r,r+1,f.best>=5?'#6ef6db99':'#ffdd7899')
+  }
+  if(f.ripple){
+   const k=(.55-f.ripple)*70
+   for(const side of [-1,1])rect(origin+f.landX+side*k-3,279,6,1,'#fff1ab')
+  }
+ }
+ for(const a of cast){
+  const distance=Math.abs(a.x-(f?.landX??0))
+  const hop=f?.ripple&&distance<85?Math.max(0,10*sin((.55-f.ripple-distance*.002)*9)):0
+  bird(origin+a.x,269-hop,a.kind,a.x>player.x?-1:1,t)
+ }
+ if(f?.seal){
+  c.save();c.translate(R(origin+f.companionX),R(283+2*sin(t*5)))
+  c.scale(f.companionX<player.x?1:-1,1)
+  oval(0,-5,10,5,ink);oval(-10,-7,4,2,ink);oval(5,-10,7,7,ink)
+  oval(-1,-5,8,4,'#7884b1');oval(5,-10,6,6,'#a1b6d4');oval(7,-8,4,3,'#fff1ce')
+  rect(5,-13,2,3,ink);rect(10,-10,3,2,ink);rect(-12,-7,4,1,'#b2cef1')
+  rect(-1,-16,13,2,ink);rect(1,-19,10,3,'#fff8e8');rect(5,-18,2,2,'#ffc12b')
+  c.restore()
+ }
+ bird(origin+player.x,281,0,player.dir,t,player.walk&&!f?.height,1.2,f)
  let x=R(origin+player.x),y=233+R(sin(t*3)*1.5)
- for(let i=0;i<5;i++)rect(x-5+i,y+i,11-2*i,2,'#ffea82')
+ if(!f?.height)for(let i=0;i<5;i++)rect(x-5+i,y+i,11-2*i,2,'#ffea82')
+ if(f){
+  if(f.flash>0)glow(x,260-f.height,38,'#ffdc5880')
+  for(const p of f.particles){
+   const size=p.life>.21?2:1
+   rect(origin+p.x,p.y,size,size,p.color)
+   if(p.life>.75){rect(origin+p.x-2,p.y,6,1,p.color);rect(origin+p.x,p.y-2,1,6,p.color)}
+  }
+ }
 }
 return draw
 })()

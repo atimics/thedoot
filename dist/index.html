@@ -107,6 +107,64 @@ article a{color:#bbceff;font-size:12px}
  header{top:6px}footer{bottom:6px}#mode{display:none}.location{top:0}
  .voice{font-size:12px;padding:6px 9px;bottom:37%}.voice p{-webkit-line-clamp:2}
 }
+
+#playbar{position:absolute;top:max(106px,calc(env(safe-area-inset-top) + 85px));left:clamp(18px,2.8vw,56px);display:flex;gap:8px}
+#playbar .tool{font-size:13px;height:38px;padding:0 12px;gap:7px;border-radius:12px}
+#book svg,.caseLink,.clue b svg{color:var(--gold)}
+#counter svg{height:23px;width:23px}
+#counter.lit{color:#ffda70;border-color:#ffd26a}
+#flap{touch-action:none}
+#flap svg{display:none}
+#flap kbd{padding:0 7px}
+#voices .clue{box-shadow:0 4px #271731,0 0 0 2px #ffcb51,0 0 20px #ffc85955}
+#voices .clue b svg,#voices .clue i{color:#c07808}
+#voices .clue i{font-size:21px;letter-spacing:0}
+#voices{transition:opacity .13s}
+#voices.airborne{opacity:0}
+#voices.airborne .voice{pointer-events:none}
+#body .lead em{white-space:normal;font-size:14px;line-height:1.45;color:#c6c7de}
+#body .caseLink{margin:0 0 16px;background:#35304a;font-weight:650;font-size:14px;padding:12px}
+#body .caseLink:hover{background:#493f5a}
+#body .evidence{margin:22px 0 4px}
+#body .question{font-weight:650;font-size:18px}
+#body .feedback{color:var(--gold);margin:12px 0}
+#body .choice{border:1px solid #aeabfa40;margin:8px 0}
+#body .choice:disabled{opacity:.6}
+#body .right{background:#207366}
+#body .wrong{background:#943a61}
+#notice{width:max-content;max-width:94vw;text-align:center}
+@media(max-width:1020px){
+ #flap svg{display:block;color:var(--gold)}
+ #flap kbd,#flap span,#listen span{display:none}
+ #flap{height:42px;width:42px;justify-content:center;background:#272842;border-radius:11px;border:1px solid #c7c3ff40}
+}
+@media(max-width:720px){
+ #playbar{top:max(126px,calc(env(safe-area-inset-top) + 112px));left:14px;right:14px;justify-content:space-between}
+ #playbar .tool{font-size:12px;height:35px;padding:0 9px}
+ #keys{gap:5px}
+ .key{min-width:33px;width:33px}
+ #timeline button{min-width:30px}
+ #date{padding:0 4px}
+}
+@media(max-width:640px){
+ #playbar{top:max(122px,calc(env(safe-area-inset-top) + 108px))}
+ #timeline button{font-size:11px}
+ footer{padding:0 10px}
+ #flap{width:37px}
+ #help{min-width:36px;height:40px}
+}
+@media(max-width:355px){
+ #help{display:none}
+}
+@media(max-height:540px){
+ #playbar{top:56px;left:14px;right:14px;justify-content:space-between}
+ #playbar .tool{height:30px}
+ #notice{bottom:60px}
+}
+@media(max-height:540px) and (max-width:640px){
+ .location{top:48px}
+ #playbar{top:98px}
+}
 </style>
 </head>
 <body>
@@ -122,9 +180,14 @@ article a{color:#bbceff;font-size:12px}
 </nav>
 </header>
 <button id="mode">Demo city</button>
+<div id="playbar">
+<button id="book" class="tool" title="Play"></button>
+<button id="counter" class="tool" title="Catch five fireflies in one flight" aria-label="Firefly flight challenge"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#adf6f4" stroke="none" d="M9 14H5v-2H2V7h4v1h3v2h6V8h3V7h4v5h-3v2h-4z"/><path fill="#ffd356" stroke="none" d="M10 10h4v2h2v6h-2v2h-4v-2H8v-6h2z"/><path fill="#fff8ba" stroke="none" d="M10 12h4v4h-4z"/></svg><span>Best 0</span></button>
+</div>
 <footer>
 <div id="keys" class="row">
 <div class="control"><button class="key" id="left" aria-label="Walk left"></button><button class="key" id="right" aria-label="Walk right"></button><span>Walk</span></div>
+<button id="flap" class="control" aria-label="Flap" title="Flap (Space)"><kbd>Space</kbd><span>Flap</span><svg viewBox="0 0 24 24"><path d="M3 20 7 8Q8 5 12 4L22 2q0 4-4 6l-7 2 7-1q-1 4-5 5l-5 1 5 1q-2 4-10 4Z"/></svg></button>
 <button id="listen" class="control"><kbd>E</kbd><span>Listen</span></button>
 </div>
 <div id="timeline" class="group mid"><button id="prev" aria-label="Previous year"></button><button id="date" title="Time travel"></button><button id="next" aria-label="Next year"></button></div>
@@ -136,6 +199,9 @@ article a{color:#bbceff;font-size:12px}
 <script src="archive.js"></script>
 <script src="scene.js"></script>
 <script src="demo.js"></script>
+<script src="cases.js"></script>
+<script src="flight.js"></script>
+<script src="play.js"></script>
 <script src="walk.js"></script>
 </body>
 </html>

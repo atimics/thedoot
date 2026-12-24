@@ -1,6 +1,9 @@
 'use strict'
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),dialog=document.querySelector('dialog'),body=$('body')
 const paths={
+ wing:'M3 20 7 8Q8 5 12 4L22 2q0 4-4 6l-7 2 7-1q-1 4-5 5l-5 1 5 1q-2 4-10 4Z',
+ book:'M5 3h14v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 18h16M8 3v15M12 7h4m-4 4h3',
+ spark:'M12 2q1 9 10 10-9 1-10 10Q11 13 2 12 11 11 12 2Z',
  pin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0a3 3 0 1 1 6 0',
  down:'m6 9 6 6 6-6',prev:'m15 6-6 6 6 6',next:'m9 6 6 6-6 6',
  search:'M18 10a8 8 0 1 0-16 0a8 8 0 1 0 16 0m-2 6 6 6',
@@ -23,6 +26,7 @@ const areas=['Clocktower Square','Central Station','Ferry Landing']
 const here={x:0,dir:1,walk:false}
 let camera=0,target=null,keys=new Set(),visible=[],cast=[],world=[],rows,groups,years,period,indexById,periodById,threads,bookmarks,area,token=0
 let compact=false
+const play=playCity()
 const mod=(n,k)=>((n%k)+k)%k
 const local=()=>rows!==demo
 const yearOf=d=>d.slice(0,4)
@@ -80,13 +84,13 @@ function travel(key,reset=false,post=null){
   here.x=found?found.x-30:list.length<3?world[0].x+32:0
   camera=here.x
  }else{here.x=mod(here.x+240,size)-240;camera=here.x}
- stop()
+ stop();play.reset()
  area=null
  for(let v of visible)v.el.remove()
  visible=[]
  refresh()
 }
-function stop(){keys.clear();target=null;here.walk=false}
+function stop(){keys.clear();target=null;here.walk=false;play.release()}
 function resize(){
  canvas.height=360
  canvas.width=Math.round(innerWidth*360/innerHeight)
@@ -120,6 +124,7 @@ function refresh(){
     el.onclick=()=>read(row)
     $('voices').append(el)
     v={...actor,x,el}
+    play.mark(v)
    }
    next.push(v)
   }
@@ -147,21 +152,23 @@ function frame(now){
  const dt=Math.min(.07,(now-last)/1000);last=now
  let d=Number(keys.has('right'))-Number(keys.has('left'))
  if(d)target=null
+ if(target===here.x)target=null
  if(target!=null)d=Math.sign(target-here.x)
  here.walk=!!d
- if(d){
-  here.dir=d
+ if(d)here.dir=d
+ const flying=play.tick(dt,time,d)
+ if(d&&!flying){
   here.x+=d*Math.min(92*dt,target==null?Infinity:Math.abs(target-here.x))
   if(target===here.x)target=null
  }
  let desired=here.x
- if(compact&&cast[0]&&Math.abs(cast[0].x-here.x)<96){
+ if(!flying&&compact&&cast[0]&&Math.abs(cast[0].x-here.x)<96){
   const delta=cast[0].x-here.x
   desired+=Math.sign(delta)*Math.min(Math.abs(delta)*.69,canvas.width*.32)
  }
  let moving=Math.abs(desired-camera)>.1
  if(moving)camera+=(desired-camera)*Math.min(1,dt*7)
- if(d||moving)refresh()
+ if(d||moving||flying)refresh()
  time+=dt
  streetArt(canvas,camera,here,cast,time,+period)
 }
@@ -202,6 +209,7 @@ function updateStars(){
 function read(row,back){
  sheet('Conversation',back)
  el('p',local()?'My archive':'Demo city · Fictional posts','kicker')
+ play.hear(row)
  const thread=threads.get(row.thread),at=thread.indexOf(row)
  let start=Math.max(0,at-12),end=Math.min(thread.length,start+25)
  if(start)button('Earlier posts',()=>read(thread[start-1],back),'tool gold')
@@ -277,7 +285,7 @@ function places(){
   index.required=true
   button('Go to block',()=>{if(index.reportValidity())jump(Number(index.value)-1)},'tool gold')
  }
- function jump(i){here.x=camera=i*480+(world[i*4+2]&&!world[i*4+3]?32:0);refresh();dialog.close()}
+ function jump(i){here.x=camera=i*480+(world[i*4+2]&&!world[i*4+3]?32:0);play.reset();refresh();dialog.close()}
  const start=Math.max(0,Math.min(count-10,area-4))
  for(let i=start;i<Math.min(count,start+10);i++){
   const part=world.slice(i*4,i*4+4)
@@ -312,6 +320,8 @@ function help(){
  sheet('The Doot')
  el('p',local()?'My archive · '+rows.length+' posts':'Demo city · Fictional posts','kicker')
  el('p','You’re the yellow bird. Walk with A and D, the arrow keys, or a tap on the pavement. Hold a direction to keep moving.')
+ el('p','Tap Space or the wing to flap. Hold to climb. Steer through five glowing fireflies in one flight to win a comet trail.')
+ el('p',local()?'Open the book to play a memory game with your posts.':'Look for gold stars. Open Mysteries to follow a clue through time and earn something to wear.')
  el('p','Tap a speech bubble or a bird to listen. E opens the nearest thread. Select a handle to find more by that author.')
  el('p','The district name opens the map. The clock tower takes you to another year. Search covers every year.')
  el('p',local()?'Only posts in your file are visible. Missing replies stay missing. Archive bookmarks are temporary.':'These neighbours are fictional. Try the radio station in each of the three years.','muted')
@@ -331,12 +341,17 @@ window.addEventListener('keydown',e=>{
  if(dialog.open||e.altKey||e.ctrlKey||e.metaKey)return
  let key=e.key.toLowerCase()
  if(arrow[key]){keys.add(arrow[key]);e.preventDefault()}
+ if(e.code==='Space'&&!e.target.closest?.('input')){
+  e.preventDefault()
+  if(!e.repeat)play.flap()
+  return
+ }
  if(e.repeat)return
  if(key==='e')$('listen').click()
  if(key==='/'){e.preventDefault();browse('search')}
  if(key==='?')help()
 })
-window.addEventListener('keyup',e=>keys.delete(arrow[e.key.toLowerCase()]))
+window.addEventListener('keyup',e=>{keys.delete(arrow[e.key.toLowerCase()]);if(e.code==='Space')play.release()})
 window.addEventListener('blur',stop)
 for(let id of ['left','right']){
  let b=$(id),origin
@@ -349,9 +364,11 @@ for(let id of ['left','right']){
 }
 canvas.onpointerdown=e=>{
  let x=camera+(e.clientX/innerWidth-.5)*canvas.width,y=e.clientY/innerHeight*360
+ if(here.flight.height){here.dir=x>=here.x?1:-1;play.flap();play.release();return}
  const bird=cast.find(v=>Math.abs(v.x-x)<18&&y>=229&&y<275)
  if(bird)return read(bird.row)
  if(Math.abs(mod(x+240,1440)-240)<25&&y>50&&y<153)return timeline()
+ if(y<218){here.dir=x>=here.x?1:-1;play.flap();play.release();return}
  target=x
 }
 window.addEventListener('resize',resize)
