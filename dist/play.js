@@ -5,7 +5,7 @@ function playCity(){
  const f=flight.state
  here.flight=f
  const book=$('book'),counter=$('counter')
- let quiz=null
+ let quiz=null, quizMode=null
  const gear=['headphones','cap','seal']
  const progress=i=>cases[i].clues.filter(c=>found.has(c.id)).length
  try{
@@ -36,7 +36,7 @@ function playCity(){
  }
  function label(){
   book.innerHTML=icon('book')+'<span></span>'
-  book.querySelector('span').textContent=local()?(years.length>1?'Guess the year':'Guess the month'):'Mysteries  '+solved.size+'/3'
+  book.querySelector('span').textContent=local()?(quizMode?'Guess the '+quizMode:'Random memory'):'Mysteries  '+solved.size+'/3'
   score()
  }
  function clueIndex(id){return local()?-1:cases.findIndex(item=>item.clues.some(c=>c.id===id))}
@@ -44,6 +44,7 @@ function playCity(){
   const n=clueIndex(v.row.thread)
   const clue=n>=0&&!found.has(v.row.thread)
   v.el.classList.toggle('clue',clue)
+  v.el.setAttribute('aria-label',(clue?'Clue · ':'')+'Listen to @'+v.row.handle+': '+v.row.text.slice(0,110))
   v.el.querySelector('i').textContent=clue?'✦':'•••'
   v.el.querySelector('b svg').outerHTML=icon(clue?'spark':'chat',clue)
  }
@@ -119,10 +120,10 @@ function playCity(){
   return a
  }
  function startQuiz(){
-  const mode=years.length>1?'year':new Set(rows.map(r=>r.date.slice(0,7))).size>1?'month':'day'
+  const mode=quizMode
   const key=r=>r.date.slice(0,{year:4,month:7,day:10}[mode])
   const dates=[...new Set(rows.map(key))]
-  if(dates.length<2){
+  if(!mode||dates.length<2){
    const row=rows[Math.floor(Math.random()*rows.length)]
    read(row)
    return
@@ -162,6 +163,11 @@ function playCity(){
  }
  function reset(){
   quiz=null
+  if(local()){
+   const first=rows[0].date,last=rows.at(-1).date
+   quizMode=years.length>1?'year':first.slice(0,7)!==last.slice(0,7)?'month':
+    first.slice(0,10)!==last.slice(0,10)?'day':null
+  }
   flight.reset();label()
   $('voices').classList.remove('airborne')
  }

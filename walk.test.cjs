@@ -115,7 +115,9 @@ test('trace a case through all three years, reconsider an answer and equip a rew
   const lead=[...w.document.querySelectorAll('.lead')].find(b=>b.textContent.startsWith(year))
   lead.click();step()
   assert.equal(run('period'),year)
-  first('.clue').click()
+  const visibleClue=first('.voice.clue:not([hidden])')
+  assert.match(visibleClue.getAttribute('aria-label'),/@mossradio/)
+  visibleClue.click()
   first('.caseLink').click()
  }
  assert.equal(w.document.querySelectorAll('.choice').length,3)
@@ -130,7 +132,7 @@ test('trace a case through all three years, reconsider an answer and equip a rew
  w.close()
 })
 
-test('captain joins the player, remains optional and persists between demo visits',()=>{
+test('captain joins the player and can be put away',()=>{
  const {w,run,step,$}=setup()
  run('for(const {id} of cases[2].clues)read(indexById.get(id))')
  $('body').querySelector('.caseLink').click()
