@@ -127,7 +127,7 @@ test('trace a case through all three years, reconsider an answer and equip a rew
  assert.match($('body').textContent,/umbrella/)
  assert.equal(run('here.flight.hat'),'headphones')
  assert.match($('book').textContent,/1\/3/)
- first('.gold').click()
+ first('#body .gold').click()
  assert.equal(run('here.flight.hat'),'')
  w.close()
 })
@@ -166,4 +166,25 @@ test('archive memory quiz is private and demo lookalikes never count as clues',a
  assert.match($('body').textContent,/3 of 3/)
  assert.equal(w.localStorage.length,0)
  w.close()
+})
+
+test('a repeated flap rhythm earns the comet trail at different frame rates',()=>{
+ const source=fs.readFileSync('dist/flight.js','utf8')
+ const create=vm.runInNewContext(source+';startFlightGame',{window:{}})
+ for(const dt of [1/15,1/30]){
+  const player={x:0,dir:1}
+  let wins=0
+  const game=create(player,event=>{if(event==='win')wins++})
+  const f=game.state
+  game.flap();f.held=false
+  for(let frame=0;frame<30/dt&&wins===0;frame++){
+   if(f.height<100&&f.vy<-110){game.flap();f.held=false}
+   game.tick(dt,frame*dt,0,player.x,360,1440)
+  }
+  assert.equal(wins,1)
+  assert.equal(f.best,5)
+  game.reset()
+  assert.equal(f.best,5)
+  assert.equal(f.score,0)
+ }
 })
