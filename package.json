@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test": "node --test archive.test.mjs walk.test.cjs",
+    "test": "node --test archive.test.mjs walk.test.cjs cases.test.mjs",
     "offline": "node offline.mjs"
   },
   "devDependencies": {
